@@ -52,6 +52,136 @@
 						<div class="invalid-feedback" th:errors="*{priority}">Erreur</div>
 					</div>
 				</div>
+
+				<!-- Smart Ticket Triage -->
+				<section id="smart-triage"
+						 class="card border-primary mt-4"
+						 th:attr="data-endpoint=@{/api/v1/triage/analyze},
+                  data-ticket-id=${editing ? ticketId : ''},
+                  data-ticket-base=@{/tickets/}">
+
+					<div class="card-body">
+
+						<h5 class="card-title">
+							<i class="bi bi-stars text-primary"></i>
+							Smart Ticket Triage
+						</h5>
+
+						<p class="text-body-secondary">
+							Analysez automatiquement le contenu du ticket
+							pour obtenir des recommandations personnalisées.
+						</p>
+
+						<button type="button"
+								id="triage-analyze"
+								class="btn btn-outline-primary">
+							<i class="bi bi-magic"></i>
+							Analyser le ticket
+						</button>
+
+						<div id="triage-loading"
+							 class="mt-3"
+							 role="status"
+							 hidden>
+							<span class="spinner-border spinner-border-sm"></span>
+							Analyse en cours...
+						</div>
+
+						<div id="triage-error"
+							 class="alert alert-danger mt-3"
+							 role="alert"
+							 hidden>
+						</div>
+
+						<div id="triage-results"
+							 class="mt-4"
+							 aria-live="polite"
+							 hidden>
+
+							<div class="row g-3">
+
+								<div class="col-md-6">
+									<div class="border rounded p-3 h-100">
+										<small class="text-body-secondary">
+											Priorité recommandée
+										</small>
+										<div class="fw-bold mt-1"
+											 id="triage-priority">
+										</div>
+									</div>
+								</div>
+
+								<div class="col-md-6">
+									<div class="border rounded p-3 h-100">
+										<small class="text-body-secondary">
+											Catégorie recommandée
+										</small>
+										<div class="fw-bold mt-1"
+											 id="triage-category">
+										</div>
+									</div>
+								</div>
+
+								<div class="col-12">
+									<div class="border rounded p-3">
+										<small class="text-body-secondary">
+											Technicien recommandé
+										</small>
+										<div class="fw-bold mt-1"
+											 id="triage-technician">
+										</div>
+									</div>
+								</div>
+
+							</div>
+
+							<hr>
+
+							<h6>
+								<i class="bi bi-info-circle"></i>
+								Justifications
+							</h6>
+
+							<ul id="triage-explanations"
+								class="small">
+							</ul>
+
+							<h6>
+								<i class="bi bi-clock-history"></i>
+								Tickets similaires
+							</h6>
+
+							<ul id="triage-similar"
+								class="list-group mb-3">
+							</ul>
+
+							<button type="button"
+									id="triage-apply"
+									class="btn btn-success">
+								<i class="bi bi-check-lg"></i>
+								Appliquer la priorité recommandée
+							</button>
+
+							<div id="triage-success"
+								 class="alert alert-success mt-3"
+								 role="status"
+								 hidden>
+								La priorité recommandée a été appliquée
+								au formulaire.
+							</div>
+
+							<p class="small text-body-secondary mt-3 mb-0">
+								Les recommandations sont indicatives.
+								La catégorie et le technicien peuvent être
+								affectés depuis la page du ticket.
+							</p>
+
+						</div>
+
+					</div>
+
+				</section>
+				<!-- End Smart Ticket Triage -->
 				<div class="d-flex gap-2 mt-4">
 					<button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> Enregistrer</button>
 					<a class="btn btn-outline-secondary"
