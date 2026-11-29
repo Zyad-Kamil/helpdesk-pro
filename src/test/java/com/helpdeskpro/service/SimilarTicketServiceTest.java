@@ -80,8 +80,11 @@ class SimilarTicketServiceTest {
                         "Erreur connexion Wi-Fi"
                 );
 
+        // Both texts contain three canonical tokens.
+        // Two tokens are shared: error and connection.
+        // Wi-Fi is normalized into a single token: wifi.
         double expected =
-                2.0 / (Math.sqrt(3) * Math.sqrt(4));
+                2.0 / (Math.sqrt(3) * Math.sqrt(3));
 
         assertEquals(expected, similarity, DELTA);
     }
@@ -310,5 +313,40 @@ class SimilarTicketServiceTest {
                 );
 
         assertTrue(results.isEmpty());
+    }
+    @Test
+    void shouldCalculatePerfectBilingualNetworkSimilarity() {
+
+        double similarity =
+                similarTicketService.calculateSimilarity(
+                        "Erreur connexion réseau",
+                        "Network connection error"
+                );
+
+        assertEquals(1.0, similarity, DELTA);
+    }
+
+    @Test
+    void shouldRecognizeBilingualDatabaseExpressions() {
+
+        double similarity =
+                similarTicketService.calculateSimilarity(
+                        "Base de données sauvegarde",
+                        "Database backup"
+                );
+
+        assertEquals(1.0, similarity, DELTA);
+    }
+
+    @Test
+    void shouldRejectUnrelatedBilingualTickets() {
+
+        double similarity =
+                similarTicketService.calculateSimilarity(
+                        "Panne serveur",
+                        "Printer configuration"
+                );
+
+        assertEquals(0.0, similarity, DELTA);
     }
 }

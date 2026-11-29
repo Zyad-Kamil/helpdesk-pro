@@ -278,5 +278,84 @@ class TechnicianRecommendationServiceTest {
 
         assertEquals(1L, result.technician().id());
     }
+    @Test
+    void shouldRecommendEnglishTechnicianForFrenchTicket() {
+
+        when(technicianService.findAll()).thenReturn(List.of(
+                createTechnician(
+                        1L, true,
+                        "Network Server",
+                        "Firewall configuration"
+                ),
+                createTechnician(
+                        2L, true,
+                        "Accounting",
+                        "Finance"
+                )
+        ));
+
+        var result = recommendationService.recommendTechnician(
+                "Panne réseau",
+                "Erreur de connexion au serveur",
+                "Réseau"
+        ).orElseThrow();
+
+        assertEquals(1L, result.technician().id());
+        assertTrue(result.specializationMatches() > 0);
+    }
+
+    @Test
+    void shouldRecommendFrenchTechnicianForEnglishTicket() {
+
+        when(technicianService.findAll()).thenReturn(List.of(
+                createTechnician(
+                        1L, true,
+                        "Sécurité réseau",
+                        "Configuration de pare-feu"
+                ),
+                createTechnician(
+                        2L, true,
+                        "Développement logiciel",
+                        "Java Spring Boot"
+                )
+        ));
+
+        var result = recommendationService.recommendTechnician(
+                "Network security incident",
+                "Firewall configuration error",
+                "Security"
+        ).orElseThrow();
+
+        assertEquals(1L, result.technician().id());
+        assertTrue(result.specializationMatches() > 0);
+        assertTrue(result.biographyMatches() > 0);
+    }
+
+    @Test
+    void shouldRecognizeBilingualDatabaseSkills() {
+
+        when(technicianService.findAll()).thenReturn(List.of(
+                createTechnician(
+                        1L, true,
+                        "Database PostgreSQL",
+                        "Backup and restore"
+                ),
+                createTechnician(
+                        2L, true,
+                        "Hardware",
+                        "Printer maintenance"
+                )
+        ));
+
+        var result = recommendationService.recommendTechnician(
+                "Base de données PostgreSQL",
+                "Erreur de sauvegarde et restauration",
+                "Base de données"
+        ).orElseThrow();
+
+        assertEquals(1L, result.technician().id());
+        assertTrue(result.specializationMatches() > 0);
+        assertTrue(result.biographyMatches() > 0);
+    }
 }
 

@@ -187,4 +187,72 @@ class CategoryRecommendationServiceTest {
 
         verify(categoryService).findAll();
     }
+    @Test
+    void shouldRecommendEnglishCategoryForFrenchTicket() {
+
+        var category = mock(
+                com.helpdeskpro.dto.CategoryResponse.class
+        );
+
+        when(category.id()).thenReturn(1L);
+        when(category.name()).thenReturn("Network");
+        when(category.description())
+                .thenReturn("Server connection");
+
+        when(categoryService.findAll())
+                .thenReturn(List.of(category));
+
+        var result = recommendationService.recommendCategory(
+                "Problème réseau",
+                "Erreur de connexion au serveur"
+        ).orElseThrow();
+
+        assertEquals(1L, result.id());
+    }
+
+    @Test
+    void shouldRecommendFrenchCategoryForEnglishTicket() {
+
+        var category = mock(
+                com.helpdeskpro.dto.CategoryResponse.class
+        );
+
+        when(category.id()).thenReturn(2L);
+        when(category.name()).thenReturn("Sécurité");
+        when(category.description())
+                .thenReturn("Pare-feu et chiffrement");
+
+        when(categoryService.findAll())
+                .thenReturn(List.of(category));
+
+        var result = recommendationService.recommendCategory(
+                "Security incident",
+                "Firewall encryption error"
+        ).orElseThrow();
+
+        assertEquals(2L, result.id());
+    }
+
+    @Test
+    void shouldRecognizeBilingualMultiWordExpressions() {
+
+        var category = mock(
+                com.helpdeskpro.dto.CategoryResponse.class
+        );
+
+        when(category.id()).thenReturn(3L);
+        when(category.name()).thenReturn("Database");
+        when(category.description())
+                .thenReturn("Database backup");
+
+        when(categoryService.findAll())
+                .thenReturn(List.of(category));
+
+        var result = recommendationService.recommendCategory(
+                "Base de données",
+                "Erreur de sauvegarde"
+        ).orElseThrow();
+
+        assertEquals(3L, result.id());
+    }
 }
