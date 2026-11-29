@@ -13,13 +13,8 @@ import java.util.List;
 public class SmartTriageOrchestrator {
 
     private final SmartTriageService smartTriageService;
-
-    private final CategoryRecommendationService
-            categoryRecommendationService;
-
-    private final TechnicianRecommendationService
-            technicianRecommendationService;
-
+    private final CategoryRecommendationService categoryRecommendationService;
+    private final TechnicianRecommendationService technicianRecommendationService;
     private final SimilarTicketService similarTicketService;
 
     public SmartTriageOrchestrator(
@@ -29,13 +24,8 @@ public class SmartTriageOrchestrator {
             SimilarTicketService similarTicketService
     ) {
         this.smartTriageService = smartTriageService;
-
-        this.categoryRecommendationService =
-                categoryRecommendationService;
-
-        this.technicianRecommendationService =
-                technicianRecommendationService;
-
+        this.categoryRecommendationService = categoryRecommendationService;
+        this.technicianRecommendationService = technicianRecommendationService;
         this.similarTicketService = similarTicketService;
     }
 
@@ -54,7 +44,7 @@ public class SmartTriageOrchestrator {
 
         List<String> explanations = new ArrayList<>();
 
-        // 1. Recommend priority.
+        // 1. Analyse de la priorité.
 
         TicketPriority priority =
                 smartTriageService.recommendPriority(
@@ -62,13 +52,9 @@ public class SmartTriageOrchestrator {
                         description
                 );
 
-        explanations.add(
-                "Recommended priority: " + priority
-                        + ". Based on urgency-related keywords "
-                        + "or the default priority."
-        );
+        explanations.add(explainPriority(priority));
 
-        // 2. Recommend category.
+        // 2. Classification du ticket.
 
         var category =
                 categoryRecommendationService.recommendCategory(
@@ -87,19 +73,22 @@ public class SmartTriageOrchestrator {
         if (category.isPresent()) {
 
             explanations.add(
-                    "Recommended category: " + categoryName
-                            + ". Selected through keyword matching."
+                    "Catégorie recommandée : "
+                            + categoryName
+                            + ". Cette catégorie présente la meilleure "
+                            + "correspondance lexicale avec le ticket."
             );
 
         } else {
 
             explanations.add(
-                    "No unambiguous category recommendation "
-                            + "could be generated."
+                    "Aucune catégorie suffisamment pertinente "
+                            + "ou non ambiguë n'a été identifiée. "
+                            + "Une sélection manuelle est recommandée."
             );
         }
 
-        // 3. Recommend technician.
+        // 3. Recommandation du technicien.
 
         var technician =
                 technicianRecommendationService
@@ -113,15 +102,12 @@ public class SmartTriageOrchestrator {
                         );
 
         Long technicianId = null;
-
         String technicianName = null;
 
         if (technician.isPresent()) {
 
             var recommendation = technician.get();
-
-            var selectedTechnician =
-                    recommendation.technician();
+            var selectedTechnician = recommendation.technician();
 
             technicianId = selectedTechnician.id();
 
@@ -131,13 +117,13 @@ public class SmartTriageOrchestrator {
                             + selectedTechnician.lastName();
 
             explanations.add(
-                    "Recommended technician: "
+                    "Technicien recommandé : "
                             + technicianName
-                            + ". Specialization matches: "
+                            + ". Correspondances avec la spécialisation : "
                             + recommendation.specializationMatches()
-                            + ", biography matches: "
+                            + ", correspondances avec la biographie : "
                             + recommendation.biographyMatches()
-                            + ", active tickets: "
+                            + ", tickets actifs : "
                             + recommendation.activeTickets()
                             + "."
             );
@@ -145,12 +131,13 @@ public class SmartTriageOrchestrator {
         } else {
 
             explanations.add(
-                    "No active technician with relevant "
-                            + "skills could be recommended."
+                    "Aucun technicien actif disposant de "
+                            + "compétences suffisamment pertinentes "
+                            + "n'a été identifié."
             );
         }
 
-        // 4. Retrieve similar historical tickets.
+        // 4. Recherche des incidents historiques.
 
         var similarTickets =
                 similarTicketService.findSimilarTickets(
@@ -167,30 +154,31 @@ public class SmartTriageOrchestrator {
         if (similarTickets.isEmpty()) {
 
             explanations.add(
-                    "No sufficiently similar resolved "
-                            + "or closed tickets were found."
+                    "Aucun ticket résolu ou fermé présentant "
+                            + "une similarité textuelle suffisante "
+                            + "n'a été trouvé."
             );
 
         } else {
 
             explanations.add(
                     similarTickets.size()
-                            + " similar historical ticket(s) found "
-                            + "using cosine similarity."
+                            + " ticket(s) historique(s) similaire(s) "
+                            + "identifié(s) grâce à la similarité cosinus."
             );
 
             for (var match : similarTickets) {
 
                 explanations.add(
-                        "Ticket #" + match.ticket().id()
-                                + ": "
+                        "Ticket n°" + match.ticket().id()
+                                + " : "
                                 + match.similarityPercentage()
-                                + "% textual similarity."
+                                + " % de similarité textuelle."
                 );
             }
         }
 
-        // 5. Aggregate all recommendations.
+        // 5. Agrégation des recommandations.
 
         return new TriageSuggestion(
                 priority,
@@ -201,5 +189,31 @@ public class SmartTriageOrchestrator {
                 List.copyOf(explanations),
                 similarTicketIds
         );
+    }
+
+    private String explainPriority(TicketPriority priority) {
+
+        return switch (priority) {
+
+            case CRITICAL ->
+                    "Priorité critique : des mots-clés associés "
+                            + "à des incidents critiques ont été détectés. "
+                            + "Une intervention immédiate est recommandée.";
+
+            case HIGH ->
+                    "Priorité haute : des mots-clés associés "
+                            + "à des incidents urgents ont été détectés. "
+                            + "Un traitement rapide est recommandé.";
+
+            case MEDIUM ->
+                    "Priorité moyenne : des termes associés "
+                            + "à des incidents courants ont été détectés "
+                            + "ou la priorité par défaut a été retenue.";
+
+            case LOW ->
+                    "Priorité basse : le contenu correspond "
+                            + "à une demande non urgente selon "
+                            + "les règles de classification.";
+        };
     }
 }

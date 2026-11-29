@@ -238,16 +238,14 @@ class SmartTriageOrchestratorTest {
                 result.explanations()
                         .stream()
                         .anyMatch(text ->
-                                text.contains("priority")
-                        )
+                                text.startsWith("Priorité ")                        )
         );
 
         assertTrue(
                 result.explanations()
                         .stream()
                         .anyMatch(text ->
-                                text.contains("85%")
-                        )
+                                text.contains("Ticket n°10 : 85 %")                        )
         );
 
         assertThrows(
