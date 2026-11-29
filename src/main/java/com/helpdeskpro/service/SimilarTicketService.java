@@ -215,17 +215,6 @@ public class SimilarTicketService {
     }
 
     private String normalize(String text) {
-        if (text == null) {
-            return "";
-        }
-
-        return Normalizer.normalize(
-                        text, Normalizer.Form.NFD
-                )
-                .replaceAll("\\p{M}+", "")
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9\\s]", " ")
-                .replaceAll("\\s+", " ")
-                .trim();
+        return TechnicalVocabulary.canonicalize(text);
     }
 }
