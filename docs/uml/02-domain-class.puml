@@ -1,0 +1,132 @@
+@startuml
+title HelpDesk Pro - Diagramme de classes métier
+
+top to bottom direction
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam linetype polyline
+skinparam nodesep 45
+skinparam ranksep 55
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #334155
+skinparam ArrowFontColor #1E293B
+skinparam ArrowFontSize 13
+skinparam NoteBackgroundColor #FFF7ED
+skinparam NoteBorderColor #C2410C
+skinparam NoteFontColor #1E293B
+skinparam class {
+    BackgroundColor #F8FAFC
+    BorderColor #475569
+    ArrowColor #334155
+    FontColor #1E293B
+    AttributeFontColor #334155
+}
+
+hide empty members
+
+package "Modèle de domaine - JPA" {
+
+    class Ticket <<Entity>> #E0F2FE {
+        - id : Long
+        - title : String
+        - description : String
+        - requesterName : String
+        - requesterEmail : String
+        - status : TicketStatus
+        - priority : TicketPriority
+        - createdAt : LocalDateTime
+        - updatedAt : LocalDateTime
+        - resolvedAt : LocalDateTime
+        - resolution : String
+        --
+        + assignTechnician(technician : Technician) : void
+        + assignCategory(category : Category) : void
+        + addTag(tag : Tag) : void
+        + removeTag(tag : Tag) : void
+    }
+
+    class Technician <<Entity>> {
+        - id : Long
+        - firstName : String
+        - lastName : String
+        - email : String
+        - active : boolean
+        --
+        + assignProfile(profile : TechnicianProfile) : void
+        + removeProfile() : void
+        + addTicket(ticket : Ticket) : void
+        + removeTicket(ticket : Ticket) : void
+    }
+
+    class TechnicianProfile <<Entity>> {
+        - id : Long
+        - phone : String
+        - specialization : String
+        - biography : String
+        --
+        # linkTo(technician : Technician) : void
+    }
+
+    class Category <<Entity>> {
+        - id : Long
+        - name : String
+        - description : String
+        --
+        + addTicket(ticket : Ticket) : void
+        + removeTicket(ticket : Ticket) : void
+    }
+
+    class Tag <<Entity>> {
+        - id : Long
+        - name : String
+    }
+
+    enum TicketStatus #F1F5F9 {
+        OPEN
+        IN_PROGRESS
+        RESOLVED
+        CLOSED
+        --
+        + next() : TicketStatus
+    }
+
+    enum TicketPriority #FEF3C7 {
+        LOW
+        MEDIUM
+        HIGH
+        CRITICAL
+        --
+        - targetHours : int
+        + getResolutionTarget() : Duration
+    }
+}
+
+
+Technician "1" *-- "0..1" TechnicianProfile : possède
+
+Technician "0..1" -- "0..*" Ticket : traite
+
+Category "0..1" -- "0..*" Ticket : classifie
+
+Ticket "0..*" -- "0..*" Tag : possède
+
+note on link
+    Table de jointure :
+    ticket_tag
+end note
+
+Ticket ..> TicketStatus : statut
+
+Ticket ..> TicketPriority : priorité
+
+note right of TicketPriority
+    Objectifs SLA :
+    LOW = 72h
+    MEDIUM = 48h
+    HIGH = 24h
+    CRITICAL = 4h
+end note
+@enduml

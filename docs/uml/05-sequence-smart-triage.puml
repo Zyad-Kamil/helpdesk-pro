@@ -1,0 +1,369 @@
+
+@startuml HelpDeskPro_SmartTriage
+
+title HelpDesk Pro - Séquence Smart Ticket Triage
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowColor #334155
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+skinparam NoteBackgroundColor #FFF7ED
+skinparam NoteBorderColor #C2410C
+skinparam NoteFontColor #1E293B
+
+skinparam sequence {
+    ParticipantBackgroundColor #F1F5F9
+    ParticipantBorderColor #475569
+    ParticipantFontColor #1E293B
+    LifeLineBorderColor #94A3B8
+    ActivationBackgroundColor #DBEAFE
+    ActivationBorderColor #64748B
+    GroupBorderColor #64748B
+}
+
+hide footbox
+autonumber
+
+actor "Utilisateur" as User
+
+boundary "smart-triage.js" as UI
+
+control "SmartTriageController" as Controller
+
+control "SmartTriageOrchestrator" as Orch #A7F3D0
+
+box "Moteurs de recommandation" #ECFDF5
+
+participant "SmartTriageService" as Priority
+participant "CategoryRecommendationService" as Category
+participant "TechnicianRecommendationService" as Technician
+participant "SimilarTicketService" as Similar
+
+end box
+
+box "Services métier" #EFF6FF
+
+participant "CategoryService" as CS
+participant "TechnicianService" as TS
+participant "TicketService" as TicketS
+
+end box
+
+== Déclenchement de l'analyse ==
+
+User -> UI : Cliquer sur Analyser le ticket
+
+activate UI
+
+UI -> UI : Incrémenter requestVersion
+UI -> UI : resetResults()
+UI -> UI : Récupérer title et description
+
+alt Titre vide
+
+    UI -> UI : showError(message)
+    UI --> User : Demander un titre valide
+
+else Titre renseigné
+
+    UI -> UI : Construire le payload JSON\n(title, description, currentTicketId)
+
+    UI -> UI : Désactiver le bouton\nAfficher le chargement
+
+    UI -> Controller : POST /api/v1/triage/analyze
+
+    activate Controller
+
+    note right of Controller
+        Validation de TriageRequest
+        avec @Valid et @NotBlank
+    end note
+
+    alt Requête invalide
+
+        Controller --> UI : HTTP 400
+
+    else Requête valide
+
+        Controller -> Orch : analyzeTicket(title, description,\ncurrentTicketId)
+
+        activate Orch
+
+        == 1. Recommandation de priorité ==
+
+        Orch -> Priority : recommendPriority(title, description)
+
+        activate Priority
+
+        Priority -> Priority : normalize(text)
+
+        Priority -> Priority : countMatches(text, keywords)
+
+        note right of Priority
+            Pondérations :
+            CRITICAL = 10
+            HIGH = 5
+            MEDIUM = 2
+            LOW = 1
+
+            Vérification par ordre de gravité.
+            MEDIUM par défaut.
+        end note
+
+        Priority --> Orch : TicketPriority
+
+        deactivate Priority
+
+        Orch -> Orch : explainPriority(priority)
+
+        == 2. Recommandation de catégorie ==
+
+        Orch -> Category : recommendCategory(title, description)
+
+        activate Category
+
+        Category -> Category : Normalisation bilingue\net tokenisation
+
+        Category -> CS : findAll()
+
+        activate CS
+
+        CS --> Category : List<CategoryResponse>
+
+        deactivate CS
+
+        loop Pour chaque catégorie
+
+            Category -> Category : calculateScore(ticketWords, category)
+
+            note right of Category
+                Score = 5 * nameMatches
+                      + 2 * descriptionMatches
+            end note
+
+        end
+
+        alt Score nul ou égalité au meilleur score
+
+            Category --> Orch : Optional.empty()
+
+        else Meilleur score positif unique
+
+            Category --> Orch : Optional<CategoryResponse>
+
+        end
+
+        deactivate Category
+
+        Orch -> Orch : Extraire categoryId et categoryName\nAjouter une justification
+
+        == 3. Recommandation de technicien ==
+
+        Orch -> Technician : recommendTechnician(title, description,\ncategoryName, currentTicketId)
+
+        activate Technician
+
+        Technician -> Technician : Normalisation bilingue\net tokenisation
+
+        alt Aucun mot pertinent
+
+            Technician --> Orch : Optional.empty()
+
+        else Mots pertinents disponibles
+
+            Technician -> Technician : calculateWorkload(currentTicketId)
+
+            Technician -> TicketS : findAll()
+
+            activate TicketS
+
+            TicketS --> Technician : List<TicketResponse>
+
+            deactivate TicketS
+
+            Technician -> Technician : Compter les tickets OPEN et IN_PROGRESS\nExclure le ticket courant
+
+            Technician -> TS : findAll()
+
+            activate TS
+
+            TS --> Technician : List<TechnicianResponse>
+
+            deactivate TS
+
+            loop Techniciens actifs avec profil
+
+                Technician -> Technician : calculateMatch(technician,\nticketWords, activeTickets)
+
+                note right of Technician
+                    skillScore =
+                    10 * specializationMatches
+                    + 3 * biographyMatches
+
+                    workloadFactor =
+                    1 + 0.25 * activeTickets
+
+                    finalScore =
+                    skillScore / workloadFactor
+                end note
+
+            end
+
+            Technician -> Technician : Filtrer les scores positifs\nTrier par score décroissant,\ncharge croissante puis identifiant
+
+            Technician --> Orch : Optional<TechnicianMatch>
+
+        end
+
+        deactivate Technician
+
+        Orch -> Orch : Extraire technicianId et technicianName\nAjouter une justification
+
+        == 4. Recherche de tickets similaires ==
+
+        Orch -> Similar : findSimilarTickets(title, description,\ncurrentTicketId)
+
+        activate Similar
+
+        Similar -> Similar : buildVector(title, description)
+
+        note right of Similar
+            Normalisation bilingue
+            Suppression des mots vides
+            Poids du titre = 2
+            Poids de la description = 1
+        end note
+
+        alt Vecteur de recherche vide
+
+            Similar --> Orch : Liste vide
+
+        else Vecteur non vide
+
+            Similar -> TicketS : findAll()
+
+            activate TicketS
+
+            TicketS --> Similar : List<TicketResponse>
+
+            deactivate TicketS
+
+            Similar -> Similar : Exclure le ticket courant\nRetenir RESOLVED et CLOSED
+
+            loop Pour chaque ticket historique retenu
+
+                Similar -> Similar : buildVector(ticket.title(),\nticket.description())
+
+                Similar -> Similar : cosineSimilarity(queryVector,\nticketVector)
+
+            end
+
+            Similar -> Similar : Filtrer similarité >= 0.30\nTrier par similarité décroissante\nConserver au maximum 5 résultats
+
+            Similar --> Orch : List<SimilarTicket>
+
+        end
+
+        deactivate Similar
+
+        Orch -> Orch : Extraire similarTicketIds\nAjouter les pourcentages de similarité
+
+        == 5. Agrégation des recommandations ==
+
+        Orch -> Orch : new TriageSuggestion(...)
+
+        note right of Orch
+            Priorité recommandée
+            Identifiant et nom de catégorie
+            Identifiant et nom de technicien
+            Liste des justifications
+            Identifiants des tickets similaires
+        end note
+
+        Orch --> Controller : TriageSuggestion
+
+        deactivate Orch
+
+        Controller --> UI : HTTP 200 OK\nTriageSuggestion (JSON)
+
+    end
+
+    deactivate Controller
+
+    == 6. Traitement de la réponse ==
+
+    alt Erreur HTTP ou réseau
+
+        opt Version de requête toujours actuelle
+
+            UI -> UI : showError(message)
+            UI --> User : Afficher le message d'erreur
+
+        end
+
+    else Réponse reçue
+
+        UI -> UI : response.json()
+
+        alt Version de requête obsolète
+
+            UI -> UI : Ignorer la réponse
+
+        else Version actuelle
+
+            UI -> UI : renderSuggestion(suggestion)
+
+            UI --> User : Afficher priorité, catégorie,\ntechnicien, justifications\net tickets similaires
+
+        end
+
+    end
+
+    opt Version de requête toujours actuelle
+
+        UI -> UI : Masquer le chargement\nRéactiver le bouton Analyser
+
+    end
+
+end
+
+deactivate UI
+
+== 7. Application facultative ==
+
+opt Utilisateur choisit d'appliquer la priorité
+
+    User -> UI : Cliquer sur Appliquer la priorité
+
+    activate UI
+
+    UI -> UI : Vérifier latestSuggestion\net la validité de la priorité
+
+    alt Priorité disponible et valide
+
+        UI -> UI : priorityInput.value = recommendedPriority
+
+        UI -> UI : dispatchEvent(change)
+
+        UI --> User : Confirmer la modification du formulaire
+
+    else Priorité invalide
+
+        UI --> User : Afficher une erreur
+
+    end
+
+    deactivate UI
+
+end
+
+note over User, UI
+    L'analyse ne persiste aucune modification.
+    La priorité est enregistrée uniquement
+    lors de la soumission du formulaire.
+end note
+
+@enduml

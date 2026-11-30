@@ -1,0 +1,159 @@
+
+@startuml HelpDeskPro_Components
+
+title HelpDesk Pro - Architecture des composants
+
+top to bottom direction
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+skinparam linetype polyline
+skinparam ArrowColor #334155
+skinparam ArrowFontColor #334155
+skinparam nodesep 35
+skinparam ranksep 45
+
+skinparam component {
+    BackgroundColor #F8FAFC
+    BorderColor #475569
+    FontColor #1E293B
+}
+
+skinparam database {
+    BackgroundColor #F1F5F9
+    BorderColor #475569
+}
+
+actor "Utilisateur" as User
+
+component "Navigateur Web" as Browser #EFF6FF
+
+component "Bruno\nClient HTTP" as Bruno #FFF7ED
+
+rectangle "HelpDesk Pro - Spring Boot" {
+
+    package "Couche présentation" #EFF6FF {
+
+        component "Vues Thymeleaf\nHTML / Bootstrap" as Views
+
+        component "JavaScript\nsmart-triage.js" as JS
+
+        component "Contrôleurs MVC" as MVC
+    }
+
+    package "Couche API REST" #DBEAFE {
+
+        component "TicketRestController\nCRUD REST" as Rest
+
+        component "SmartTriageController\nAPI d'analyse" as TriageAPI
+
+        component "RestExceptionHandler" as Errors
+    }
+
+    package "Couche métier" #F0FDFA {
+
+        component "Services métier" as Services {
+            component "Gestion des tickets" as Tickets
+            component "Gestion des ressources" as Resources
+            component "Dashboard et SLA" as Dashboard
+        }
+
+        component "Smart Ticket Triage" as Smart #D1FAE5 {
+            component "Orchestrateur" as Orch
+            component "Moteurs de recommandation" as Engines
+            component "Vocabulaire bilingue" as Vocabulary
+        }
+    }
+
+    package "Couche persistance" #F3E8FF {
+
+        component "Repositories\nSpring Data JPA" as Repositories
+
+        component "Hibernate / JPA" as ORM
+    }
+
+    component "DemoDatabaseInstaller" as Installer
+}
+
+database "H2 - Base de travail\n data/runtime/helpdesk.mv.db" as RuntimeDB #D1FAE5
+
+artifact "Base de démonstration\n data/demo/helpdesk.mv.db" as DemoDB #DBEAFE
+
+' Clients externes
+
+User --> Browser
+
+Browser --> MVC : HTTP
+
+MVC --> Views : Model
+
+Views ..> Browser : HTML
+
+Browser ..> JS : Exécution côté client
+
+JS --> TriageAPI : POST /api/v1/triage/analyze
+
+Bruno --> Rest : HTTP / JSON
+
+Bruno ..> TriageAPI : HTTP / JSON
+
+' Contrôleurs et services
+
+MVC --> Services
+
+Rest --> Tickets
+
+TriageAPI --> Orch
+
+Rest ..> Errors : Exceptions
+
+TriageAPI ..> Errors : Exceptions
+
+' Logique métier
+
+Orch --> Engines
+
+Engines ..> Vocabulary : Canonicalisation
+
+Engines --> Tickets : Historique
+
+Engines --> Resources : Catégories et techniciens
+
+Dashboard --> Tickets
+
+Dashboard --> Resources
+
+' Persistance
+
+Tickets --> Repositories
+
+Resources --> Repositories
+
+Repositories --> ORM
+
+ORM --> RuntimeDB : JDBC embarqué
+
+' Initialisation de la base
+
+Installer ..> DemoDB : Lecture
+
+Installer --> RuntimeDB : Copie initiale
+
+note right of Installer
+    Copie uniquement si la base
+    de travail n'existe pas.
+end note
+
+legend bottom
+    |= Couleur |= Responsabilité |
+    |<#EFF6FF> | Présentation |
+    |<#DBEAFE> | API REST |
+    |<#D1FAE5> | Smart Triage et données |
+    |<#F3E8FF> | Persistance |
+endlegend
+
+@enduml

@@ -1,0 +1,89 @@
+
+@startuml HelpDeskPro_TicketStateMachine
+
+title HelpDesk Pro - Cycle de vie d'un ticket
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam ArrowColor #334155
+skinparam ArrowFontColor #1E293B
+skinparam NoteBackgroundColor #FFF7ED
+skinparam NoteBorderColor #C2410C
+skinparam NoteFontColor #1E293B
+
+skinparam state {
+    BackgroundColor #F8FAFC
+    BorderColor #475569
+    FontColor #1E293B
+    StartColor #334155
+    EndColor #334155
+}
+
+hide empty description
+
+state "Ticket existant" as Lifecycle {
+
+    state "OPEN\nOuvert" as OPEN #DBEAFE
+
+    state "IN_PROGRESS\nEn cours" as IN_PROGRESS #FEF3C7
+
+    state "RESOLVED\nRésolu" as RESOLVED #D1FAE5
+
+    state "CLOSED\nClôturé" as CLOSED #E2E8F0
+
+    [*] --> OPEN
+
+    OPEN --> IN_PROGRESS : changeStatus(IN_PROGRESS)\n[technicien affecté et actif]
+
+    IN_PROGRESS --> RESOLVED : changeStatus(RESOLVED)\n[solution non vide]\n/ enregistrer resolution et resolvedAt
+
+    RESOLVED --> CLOSED : changeStatus(CLOSED)
+
+    note right of OPEN
+        Opérations autorisées :
+        - Modifier le ticket
+        - Affecter un technicien actif
+        - Retirer le technicien
+        - Gérer catégorie et tags
+    end note
+
+    note right of IN_PROGRESS
+        Opérations autorisées :
+        - Modifier le ticket
+        - Remplacer le technicien
+        - Gérer catégorie et tags
+
+        Désaffectation interdite.
+    end note
+
+    note right of RESOLVED
+        Opérations autorisées :
+        - Modifier les champs descriptifs
+        - Gérer catégorie et tags
+
+        Changement de technicien interdit.
+    end note
+
+    note right of CLOSED
+        Ticket non modifiable.
+        Aucune transition de statut autorisée.
+        Suppression toujours possible.
+    end note
+}
+
+[*] --> Lifecycle : create(request)\n[données valides]
+
+Lifecycle --> [*] : delete(id)\n/ dissocier les ressources\net supprimer le ticket
+
+note left of Lifecycle
+    Règles globales :
+
+    - Aucun retour en arrière
+    - Aucun saut de statut
+    - Transition interdite :
+      BusinessRuleException
+end note
+
+@enduml

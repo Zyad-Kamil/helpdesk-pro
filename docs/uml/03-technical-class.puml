@@ -1,0 +1,242 @@
+
+@startuml HelpDeskPro_TechnicalArchitecture
+
+title HelpDesk Pro - Diagramme de classes techniques
+
+top to bottom direction
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam linetype polyline
+skinparam nodesep 35
+skinparam ranksep 55
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #475569
+skinparam ArrowFontColor #334155
+skinparam packageStyle rectangle
+
+skinparam class {
+    BackgroundColor #F8FAFC
+    BorderColor #475569
+    FontColor #1E293B
+}
+
+hide empty members
+
+' =====================================
+' COUCHE CONTROLLER
+' =====================================
+
+package "Controllers - Spring MVC" #EFF6FF {
+
+    class DashboardController <<Controller>>
+    class TicketController <<Controller>>
+    class TechnicianController <<Controller>>
+    class TechnicianProfileController <<Controller>>
+    class CategoryController <<Controller>>
+    class TagController <<Controller>>
+}
+
+package "Controllers - REST API" #DBEAFE {
+
+    class TicketRestController <<RestController>> {
+        + findAll()
+        + findById(id : Long)
+        + create(request : TicketRequest)
+        + update(id : Long, request : TicketRequest)
+        + delete(id : Long)
+    }
+
+    class SmartTriageController <<REST>>
+}
+
+' =====================================
+' COUCHE SERVICE
+' =====================================
+
+package "Services métier" #F0FDFA {
+
+    class TicketService <<Service>> {
+        + create(request : TicketRequest)
+        + update(id : Long, request : TicketRequest)
+        + delete(id : Long)
+        + findById(id : Long)
+        + findAll()
+        + search(criteria : TicketSearchCriteria)
+        + findOverdue()
+        + changeStatus()
+        + assignTechnician()
+        + unassignTechnician()
+        + assignCategory()
+        + removeCategory()
+        + addTag()
+        + removeTag()
+    }
+
+    class DashboardService <<Service>> {
+        + compute() : DashboardResponse
+    }
+
+    class TechnicianService <<Service>>
+    class TechnicianProfileService <<Service>>
+    class CategoryService <<Service>>
+    class TagService <<Service>>
+}
+
+' =====================================
+' SMART TICKET TRIAGE
+' =====================================
+
+package "Smart Ticket Triage Engine" #D1FAE5 {
+
+    class SmartTriageOrchestrator <<Service>> #A7F3D0 {
+        + analyzeTicket() : TriageSuggestion
+    }
+
+    class SmartTriageService <<Service>> {
+        + recommendPriority() : TicketPriority
+    }
+
+    class CategoryRecommendationService <<Service>> {
+        + recommendCategory()
+    }
+
+    class TechnicianRecommendationService <<Service>> {
+        + recommendTechnician()
+    }
+
+    class SimilarTicketService <<Service>> {
+        + findSimilarTickets()
+        + calculateSimilarity()
+    }
+}
+
+' =====================================
+' COUCHE REPOSITORY
+' =====================================
+
+package "Repositories - Spring Data JPA" #F3E8FF {
+
+    interface "JpaRepository<T, ID>" as JpaRepository
+
+    interface TicketRepository <<Repository>>
+    interface TechnicianRepository <<Repository>>
+    interface TechnicianProfileRepository <<Repository>>
+    interface CategoryRepository <<Repository>>
+    interface TagRepository <<Repository>>
+}
+
+' =====================================
+' MODELE DE DOMAINE
+' =====================================
+
+package "Entities - JPA" #F1F5F9 {
+
+    class Ticket <<Entity>>
+    class Technician <<Entity>>
+    class TechnicianProfile <<Entity>>
+    class Category <<Entity>>
+    class Tag <<Entity>>
+}
+
+' =====================================
+' DEPENDANCE TECHNIQUE
+' =====================================
+
+class "java.time.Clock" as Clock <<Java API>>
+
+' =====================================
+' CONTROLLERS -> SERVICES
+' =====================================
+
+DashboardController --> DashboardService
+
+TicketController --> TicketService
+TicketController --> TechnicianService
+TicketController --> CategoryService
+TicketController --> TagService
+
+TechnicianController --> TechnicianService
+TechnicianController --> TicketService
+
+TechnicianProfileController --> TechnicianProfileService
+TechnicianProfileController --> TechnicianService
+
+CategoryController --> CategoryService
+CategoryController --> TicketService
+
+TagController --> TagService
+TagController --> TicketService
+
+TicketRestController --> TicketService
+
+SmartTriageController --> SmartTriageOrchestrator
+
+' =====================================
+' SERVICES -> SERVICES
+' =====================================
+
+DashboardService --> TicketService
+DashboardService --> TechnicianService
+
+' =====================================
+' SMART TRIAGE -> SERVICES
+' =====================================
+
+SmartTriageOrchestrator --> SmartTriageService
+SmartTriageOrchestrator --> CategoryRecommendationService
+SmartTriageOrchestrator --> TechnicianRecommendationService
+SmartTriageOrchestrator --> SimilarTicketService
+
+CategoryRecommendationService --> CategoryService
+
+TechnicianRecommendationService --> TechnicianService
+TechnicianRecommendationService --> TicketService
+
+SimilarTicketService --> TicketService
+
+' =====================================
+' SERVICES -> REPOSITORIES
+' =====================================
+
+TicketService --> TicketRepository
+TicketService --> TechnicianRepository
+TicketService --> CategoryRepository
+TicketService --> TagRepository
+TicketService --> Clock
+
+TechnicianService --> TechnicianRepository
+TechnicianService --> TicketRepository
+
+TechnicianProfileService --> TechnicianProfileRepository
+TechnicianProfileService --> TechnicianRepository
+
+CategoryService --> CategoryRepository
+CategoryService --> TicketRepository
+
+TagService --> TagRepository
+TagService --> TicketRepository
+
+' =====================================
+' HERITAGE SPRING DATA JPA
+' =====================================
+
+TicketRepository --|> JpaRepository
+TechnicianRepository --|> JpaRepository
+TechnicianProfileRepository --|> JpaRepository
+CategoryRepository --|> JpaRepository
+TagRepository --|> JpaRepository
+
+' =====================================
+' REPOSITORIES -> ENTITIES
+' =====================================
+
+TicketRepository ..> Ticket
+TechnicianRepository ..> Technician
+TechnicianProfileRepository ..> TechnicianProfile
+CategoryRepository ..> Category
+TagRepository ..> Tag
+
+@enduml

@@ -1,0 +1,385 @@
+
+@startuml HelpDeskPro_RestAPI
+
+title HelpDesk Pro - Séquence API REST CRUD
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowColor #334155
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+skinparam NoteBackgroundColor #FFF7ED
+skinparam NoteBorderColor #C2410C
+
+skinparam sequence {
+    ParticipantBackgroundColor #F1F5F9
+    ParticipantBorderColor #475569
+    ParticipantFontColor #1E293B
+    LifeLineBorderColor #94A3B8
+    ActivationBackgroundColor #DBEAFE
+    ActivationBorderColor #64748B
+    GroupBorderColor #64748B
+}
+
+hide footbox
+autonumber
+
+actor "Client HTTP\nBruno" as Bruno
+
+boundary "Spring MVC" as MVC
+
+control "TicketRestController" as Controller #DBEAFE
+
+control "TicketService" as Service #D1FAE5
+
+participant "TicketRepository" as Repository
+
+database "H2 Database" as DB
+
+control "RestExceptionHandler" as Handler #FEE2E2
+
+note over Bruno, Controller
+    Base URL :
+    http://localhost:8080/api/v1/tickets
+
+    Format : application/json
+end note
+
+== 1. READ ALL - Lister les tickets ==
+
+Bruno -> MVC : GET /api/v1/tickets
+
+MVC -> Controller : findAll()
+
+activate Controller
+
+Controller -> Service : findAll()
+
+activate Service
+
+Service -> Repository : findAll()
+
+Repository -> DB : SELECT tickets via JPA
+
+DB --> Repository : Données des tickets
+
+Repository --> Service : List<Ticket>
+
+Service -> Service : Conversion en TicketResponse\nCalcul des indicateurs SLA
+
+Service --> Controller : List<TicketResponse>
+
+deactivate Service
+
+Controller --> MVC : ResponseEntity.ok(tickets)
+
+deactivate Controller
+
+MVC --> Bruno : HTTP 200 OK\nTableau JSON
+
+note over Bruno
+    Une liste vide [] est également
+    une réponse valide.
+end note
+
+== 2. READ ONE - Consulter un ticket ==
+
+Bruno -> MVC : GET /api/v1/tickets/{id}
+
+MVC -> Controller : findById(id)
+
+activate Controller
+
+Controller -> Service : findById(id)
+
+activate Service
+
+Service -> Repository : findById(id)
+
+Repository -> DB : SELECT ticket par identifiant
+
+DB --> Repository : Résultat
+
+Repository --> Service : Optional<Ticket>
+
+alt Ticket existant
+
+    Service -> Service : toResponse(ticket)
+
+    Service --> Controller : TicketResponse
+
+    Controller --> MVC : ResponseEntity.ok(ticket)
+
+    MVC --> Bruno : HTTP 200 OK\nTicket JSON
+
+else Ticket inexistant
+
+    Service --> Controller : ResourceNotFoundException
+
+    Controller --> MVC : Propagation de l'exception
+
+    MVC -> Handler : handleNotFound(exception, request)
+
+    Handler -> Handler : buildResponse(NOT_FOUND, message, request)
+
+    Handler --> MVC : ResponseEntity 404
+
+    MVC --> Bruno : HTTP 404 Not Found\nErreur JSON
+
+end
+
+deactivate Service
+deactivate Controller
+
+== 3. CREATE - Créer un ticket ==
+
+Bruno -> MVC : POST /api/v1/tickets\nCorps JSON
+
+MVC -> MVC : Désérialiser TicketRequest\nValider avec @Valid
+
+alt JSON illisible ou invalide
+
+    MVC -> Handler : handleInvalidJson(exception, request)
+
+    Handler --> MVC : ResponseEntity 400
+
+    MVC --> Bruno : HTTP 400 Bad Request
+
+else Contraintes du DTO non respectées
+
+    MVC -> Handler : handleValidation(exception, request)
+
+    Handler -> Handler : Construire fieldErrors
+
+    Handler --> MVC : ResponseEntity 400
+
+    MVC --> Bruno : HTTP 400 Bad Request\nDétails des champs invalides
+
+else Requête valide
+
+    MVC -> Controller : create(request)
+
+    activate Controller
+
+    Controller -> Service : create(request)
+
+    activate Service
+
+    Service -> Service : Normaliser les données\nCréer le ticket
+
+    note right of Service
+        Statut initial : OPEN
+        Priorité par défaut : MEDIUM
+    end note
+
+    Service -> Repository : saveAndFlush(ticket)
+
+    Repository -> DB : INSERT via JPA / Hibernate
+
+    DB --> Repository : Résultat de persistance
+
+    Repository --> Service : Ticket persisté
+
+    Service -> Service : toResponse(ticket)
+
+    Service --> Controller : TicketResponse
+
+    deactivate Service
+
+    Controller -> Controller : URI.create("/api/v1/tickets/" + ticket.id())
+
+    Controller --> MVC : ResponseEntity.created(location).body(ticket)
+
+    deactivate Controller
+
+    MVC --> Bruno : HTTP 201 Created\nLocation + Ticket JSON
+
+end
+
+== 4. UPDATE - Modifier un ticket ==
+
+Bruno -> MVC : PUT /api/v1/tickets/{id}\nCorps JSON
+
+MVC -> MVC : Désérialisation et validation
+
+alt Requête invalide
+
+    MVC -> Handler : Gestion de l'exception de validation
+
+    Handler --> MVC : ResponseEntity 400
+
+    MVC --> Bruno : HTTP 400 Bad Request
+
+else Requête valide
+
+    MVC -> Controller : update(id, request)
+
+    activate Controller
+
+    Controller -> Service : update(id, request)
+
+    activate Service
+
+    Service -> Repository : findById(id)
+
+    Repository -> DB : SELECT ticket par identifiant
+
+    DB --> Repository : Résultat
+
+    Repository --> Service : Optional<Ticket>
+
+    alt Ticket inexistant
+
+        Service --> Controller : ResourceNotFoundException
+
+        Controller --> MVC : Propagation de l'exception
+
+        MVC -> Handler : handleNotFound(exception, request)
+
+        Handler --> MVC : ResponseEntity 404
+
+        MVC --> Bruno : HTTP 404 Not Found
+
+    else Ticket clôturé
+
+        Service --> Controller : BusinessRuleException
+
+        Controller --> MVC : Propagation de l'exception
+
+        MVC -> Handler : handleConflict(exception, request)
+
+        Handler --> MVC : ResponseEntity 409
+
+        MVC --> Bruno : HTTP 409 Conflict
+
+    else Ticket modifiable
+
+        Service -> Service : Mettre à jour les champs autorisés
+
+        note right of Service
+            Un ticket CLOSED est non modifiable.
+
+            Si priority est null,
+            conserver la priorité existante.
+        end note
+
+        Service -> Repository : saveAndFlush(ticket)
+
+        Repository -> DB : UPDATE via JPA / Hibernate
+
+        DB --> Repository : Résultat de persistance
+
+        Repository --> Service : Ticket mis à jour
+
+        Service -> Service : toResponse(ticket)
+
+        Service --> Controller : TicketResponse
+
+        Controller --> MVC : ResponseEntity.ok(ticket)
+
+        MVC --> Bruno : HTTP 200 OK\nTicket modifié en JSON
+
+    end
+
+    deactivate Service
+    deactivate Controller
+
+end
+
+== 5. DELETE - Supprimer un ticket ==
+
+Bruno -> MVC : DELETE /api/v1/tickets/{id}
+
+MVC -> Controller : delete(id)
+
+activate Controller
+
+Controller -> Service : delete(id)
+
+activate Service
+
+Service -> Repository : Rechercher le ticket
+
+Repository -> DB : SELECT ticket par identifiant
+
+DB --> Repository : Résultat
+
+Repository --> Service : Résultat de recherche
+
+alt Ticket inexistant
+
+    Service --> Controller : ResourceNotFoundException
+
+    Controller --> MVC : Propagation de l'exception
+
+    MVC -> Handler : handleNotFound(exception, request)
+
+    Handler --> MVC : ResponseEntity 404
+
+    MVC --> Bruno : HTTP 404 Not Found
+
+else Ticket existant
+
+    Service -> Repository : Supprimer le ticket
+
+    Repository -> DB : DELETE via JPA / Hibernate
+
+    DB --> Repository : Confirmation
+
+    Repository --> Service : Suppression effectuée
+
+    Service --> Controller : void
+
+    Controller --> MVC : ResponseEntity.noContent().build()
+
+    MVC --> Bruno : HTTP 204 No Content
+
+end
+
+deactivate Service
+deactivate Controller
+
+== 6. Autres erreurs prises en charge ==
+
+group Paramètre HTTP invalide
+
+    Bruno -> MVC : GET /api/v1/tickets/abc
+
+    MVC -> Handler : handleTypeMismatch(exception, request)
+
+    Handler --> MVC : ResponseEntity 400
+
+    MVC --> Bruno : HTTP 400 Bad Request
+
+end
+
+group Violation de contraintes métier ou validation
+
+    note over Service, Handler
+        ConstraintViolationException
+        -> handleConstraintViolation() : 400
+
+        DuplicateResourceException
+        -> handleConflict() : 409
+    end note
+
+end
+
+note over MVC, Handler
+    Gestion centralisée :
+
+    @RestControllerAdvice
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+
+    Structure JSON :
+    - timestamp
+    - status
+    - error
+    - message
+    - path
+    - fieldErrors (validationNew-Item -ItemType File -Path docs/uml/07-state-machine.puml du DTO uniquement)
+end note
+
+@enduml
