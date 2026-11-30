@@ -8,6 +8,7 @@ Instructions permanentes du projet HelpDesk Pro. L'avancement est dans `docs/PRO
 .\mvnw.cmd clean verify
 .\mvnw.cmd spring-boot:run
 .\mvnw.cmd test "-Dtest=EntityRelationshipTests"
+.\mvnw.cmd clean spring-boot:run "-Dspring-boot.run.profiles=demo-generator" "-Dspring-boot.run.arguments=--helpdesk.demo-generator.replace=true"
 ```
 
 `JAVA_HOME` doit pointer sur un JDK 21. Si nécessaire, le définir seulement dans le processus courant, jamais dans le système.
@@ -44,6 +45,7 @@ Exclus : Lombok, Docker, React, JWT, microservices, dépendances superflues. Ne 
 - `ddl-auto=update` pour la base persistante, jamais `create` ni `create-drop`. `update` ne renomme et ne supprime aucune colonne.
 - Les tests utilisent une base isolée grâce à `src/test/resources/config/application.properties`.
 - Aucune donnée personnelle réelle, aucun secret. Voir `data/README.md`.
+- La base de démonstration `data/demo/helpdesk.mv.db` se régénère uniquement par `DemoDataGenerator` (commande ci-dessus), jamais par copie de `data/runtime/`.
 
 ## Git
 

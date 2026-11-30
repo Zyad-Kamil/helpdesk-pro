@@ -205,6 +205,8 @@ Contraintes d'unicité : `technician.email`, `category.name`, `tag.name`, `techn
 
 Le chemin est relatif : lancer l'application depuis la racine du projet. L'initialisation est décrite dans [data/README.md](../data/README.md).
 
+**Base de démonstration.** `data/demo/helpdesk.mv.db` est produite par `config.DemoDataGenerator`, un `ApplicationRunner` actif seulement avec le profil `demo-generator` (`application-demo-generator.properties` : pas de serveur web, base de génération sous `target/`). Il crée tout par les services (règles métier comprises), puis ajuste par SQL les seules dates (`created_at`, `updated_at`, `resolved_at`), que l'entité fixe elle-même. Il ferme le pool, compacte la base (`SHUTDOWN COMPACT`) et la publie par copie atomique, sans écraser un fichier existant sauf demande explicite. `DemoDatabaseTests`, `DemoDataGeneratorTests` et `DemoDataWebTests` travaillent sur des copies et vérifient que le fichier versionné reste intact.
+
 ## Design system (mission 04.1)
 
 Bootstrap 5.3.3 reste la fondation technique ; toute l'apparence est redéfinie dans `static/css/helpdesk.css` (aucun CDN, fonctionnement hors ligne).

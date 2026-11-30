@@ -23,6 +23,13 @@ Bootstrap 5.3.3 et Bootstrap Icons 1.11.3 sont fournis localement (`src/main/res
 
 Un JDK 21, avec `JAVA_HOME` défini. Maven n'a pas besoin d'être installé.
 
+## Démarrage rapide
+
+1. Installer un JDK 21 et définir `JAVA_HOME` (Maven n'est pas nécessaire).
+2. Récupérer le projet : `git clone` puis `cd helpdesk-pro`, ou télécharger l'archive ZIP depuis GitHub et la décompresser.
+3. Depuis la racine du projet, lancer l'application (commandes ci-dessous).
+4. Ouvrir http://localhost:8080/ : au premier démarrage, la base de démonstration fournie (80 tickets fictifs, 10 techniciens, 8 catégories, 15 tags) est copiée dans `data/runtime/`, puis chaque modification y est conservée d'un démarrage à l'autre.
+
 ## Lancement
 
 Depuis la racine du projet, sous Windows :
@@ -71,7 +78,9 @@ Les tests utilisent une base isolée et ne touchent jamais à `data/`.
 
 ## Base de données
 
-Les données sont enregistrées dans `data/runtime/`, ignoré par Git. Au premier démarrage, la base de démonstration `data/demo/helpdesk.mv.db` y est copiée si elle existe (elle n'est pas encore créée). Une base existante n'est jamais écrasée. Voir [data/README.md](data/README.md).
+H2 embarquée, en fichier. La base de démonstration `data/demo/helpdesk.mv.db` est versionnée ; la base de travail `data/runtime/helpdesk.mv.db` est ignorée par Git. Au premier démarrage, la première est copiée vers la seconde si celle-ci n'existe pas ; une base de travail existante n'est jamais écrasée. Pour repartir des données de démonstration, arrêter l'application et déplacer `data/runtime/helpdesk.mv.db`.
+
+Contenu, régénération et précautions sur les données personnelles : [data/README.md](data/README.md).
 
 ## Documentation
 
