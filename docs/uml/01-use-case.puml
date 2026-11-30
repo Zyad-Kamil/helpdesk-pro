@@ -1,0 +1,116 @@
+
+@startuml HelpDeskPro_UseCase
+
+title HelpDesk Pro - Diagramme de cas d'utilisation
+
+left to right direction
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #1E293B
+    FontColor #1E293B
+}
+
+skinparam usecase {
+    BackgroundColor #F1F5F9
+    BorderColor #475569
+    FontColor #1E293B
+    ArrowColor #64748B
+}
+
+actor "Utilisateur\nHelpDesk" as User
+actor "Client API REST\n(Bruno)" as API
+
+rectangle "HelpDesk Pro" {
+
+    package "Pilotage" {
+        usecase "Consulter le tableau\nde bord" as Dashboard
+        usecase "Consulter le Kanban" as Board
+    }
+
+    package "Gestion des incidents" {
+        usecase "Créer un ticket" as Create
+        usecase "Consulter un ticket" as Read
+        usecase "Modifier un ticket" as Update
+        usecase "Supprimer un ticket" as Delete
+        usecase "Rechercher et filtrer\nles tickets" as Search
+        usecase "Changer le statut" as Status
+    }
+
+    package "Gestion des ressources" {
+        usecase "Gérer les techniciens" as Technicians
+        usecase "Gérer les profils" as Profiles
+        usecase "Gérer les catégories" as Categories
+        usecase "Gérer les tags" as Tags
+    }
+
+    package "Gestion des associations" {
+        usecase "Associer / dissocier\nun technicien" as AssignTech
+        usecase "Associer / dissocier\nune catégorie" as AssignCat
+        usecase "Ajouter / retirer\nun tag" as AssignTag
+    }
+
+    package "Smart Ticket Triage" #E6F7F4 {
+        usecase "Analyser un ticket" as Triage #BCE8DE
+        usecase "Recommander une priorité" as Priority
+        usecase "Recommander une catégorie" as RecCat
+        usecase "Recommander un technicien" as RecTech
+        usecase "Rechercher des tickets\nsimilaires" as Similar
+        usecase "Expliquer les recommandations" as Explain
+        usecase "Appliquer la priorité\nrecommandée" as Apply
+    }
+
+    package "API REST - v1" #E8F0FE {
+        usecase "Lister les tickets" as RestList
+        usecase "Consulter un ticket\nvia HTTP" as RestRead
+        usecase "Créer un ticket\nvia HTTP" as RestCreate
+        usecase "Modifier un ticket\nvia HTTP" as RestUpdate
+        usecase "Supprimer un ticket\nvia HTTP" as RestDelete
+    }
+}
+
+User --> Dashboard
+User --> Board
+
+User --> Create
+User --> Read
+User --> Update
+User --> Delete
+User --> Search
+User --> Status
+
+User --> Technicians
+User --> Profiles
+User --> Categories
+User --> Tags
+
+User --> AssignTech
+User --> AssignCat
+User --> AssignTag
+
+User --> Triage
+
+Triage ..> Create : <<extend>>
+
+Triage ..> Priority : <<include>>
+Triage ..> RecCat : <<include>>
+Triage ..> RecTech : <<include>>
+Triage ..> Similar : <<include>>
+Triage ..> Explain : <<include>>
+
+Apply ..> Triage : <<extend>>
+
+API --> RestList
+API --> RestRead
+API --> RestCreate
+API --> RestUpdate
+API --> RestDelete
+API --> Triage
+
+@enduml
