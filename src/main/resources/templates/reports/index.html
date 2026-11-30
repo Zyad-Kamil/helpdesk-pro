@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, 'reports', ~{::main})}">
+
+<head>
+    <title>Smart Reporting – HelpDesk Pro</title>
+</head>
+
+<body>
+<main>
+
+    <div class="hp-page-header">
+        <div>
+            <div class="hp-eyebrow">
+                <i class="bi bi-bar-chart"></i>
+                Analyse des incidents
+            </div>
+
+            <h1>Smart Reporting</h1>
+
+            <div class="hp-subtitle">
+                Statistiques et rapports des tickets informatiques.
+            </div>
+        </div>
+    </div>
+    <div class="card mb-4">
+        <div class="card-body">
+
+            <h5 class="mb-3">
+                <i class="bi bi-funnel me-2"></i>
+                Filtres du rapport
+            </h5>
+
+            <form th:action="@{/reports}" method="get">
+
+                <div class="row g-3">
+
+                    <div class="col-md-4">
+                        <label for="status" class="form-label">
+                            Statut
+                        </label>
+
+                        <select id="status" name="status"
+                                class="form-select">
+
+                            <option value="">Tous les statuts</option>
+
+                            <option value="OPEN"
+                                    th:selected="${selectedStatus != null and selectedStatus.name() == 'OPEN'}">
+                                Ouverts
+                            </option>
+
+                            <option value="IN_PROGRESS"
+                                    th:selected="${selectedStatus != null and selectedStatus.name() == 'IN_PROGRESS'}">
+                                En cours
+                            </option>
+
+                            <option value="RESOLVED"
+                                    th:selected="${selectedStatus != null and selectedStatus.name() == 'RESOLVED'}">
+                                Résolus
+                            </option>
+
+                            <option value="CLOSED"
+                                    th:selected="${selectedStatus != null and selectedStatus.name() == 'CLOSED'}">
+                                Clôturés
+                            </option>
+
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="startDate" class="form-label">
+                            Date de début
+                        </label>
+
+                        <input type="date"
+                               id="startDate"
+                               name="startDate"
+                               class="form-control"
+                               th:value="${startDate}">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="endDate" class="form-label">
+                            Date de fin
+                        </label>
+
+                        <input type="date"
+                               id="endDate"
+                               name="endDate"
+                               class="form-control"
+                               th:value="${endDate}">
+                    </div>
+
+                </div>
+
+                <div class="d-flex gap-2 mt-3">
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-funnel me-2"></i>
+                        Appliquer les filtres
+                    </button>
+
+                    <a th:href="@{/reports}"
+                       class="btn btn-outline-secondary">
+                        Réinitialiser
+                    </a>
+
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+    <div class="d-flex justify-content-end flex-wrap gap-3 mb-4">
+
+        <a th:href="@{/reports/export/csv(status=${selectedStatus},startDate=${startDate},endDate=${endDate})}"
+           class="btn btn-success">
+
+            <i class="bi bi-file-earmark-spreadsheet me-2"></i>
+            Exporter vers Excel (CSV)
+
+        </a>
+
+        <a th:href="@{/reports/export/pdf(status=${selectedStatus},startDate=${startDate},endDate=${endDate})}"
+           class="btn btn-danger">
+
+            <i class="bi bi-file-earmark-pdf me-2"></i>
+            Télécharger le PDF
+
+        </a>
+
+    </div>
+
+    </div>
+    <div class="hp-bento">
+
+        <!-- Total des tickets -->
+        <div class="hp-tile hp-tile-sm hp-stat hp-accent-violet">
+            <div class="hp-stat-top">
+                Total des tickets
+                <i class="bi bi-ticket-perforated"></i>
+            </div>
+            <strong class="hp-stat-value"
+                    th:text="${totalTickets}">0</strong>
+            <div class="hp-stat-note">
+                Tous les tickets enregistrés
+            </div>
+        </div>
+
+        <!-- Tickets ouverts -->
+        <div class="hp-tile hp-tile-sm hp-stat hp-accent-open">
+            <div class="hp-stat-top">
+                Tickets ouverts
+                <i class="bi bi-inbox"></i>
+            </div>
+            <strong class="hp-stat-value"
+                    th:text="${openTickets}">0</strong>
+            <div class="hp-stat-note">
+                En attente de prise en charge
+            </div>
+        </div>
+
+        <!-- Tickets en cours -->
+        <div class="hp-tile hp-tile-sm hp-stat hp-accent-progress">
+            <div class="hp-stat-top">
+                En cours
+                <i class="bi bi-lightning-charge"></i>
+            </div>
+            <strong class="hp-stat-value"
+                    th:text="${inProgressTickets}">0</strong>
+            <div class="hp-stat-note">
+                En cours de traitement
+            </div>
+        </div>
+
+        <!-- Tickets résolus -->
+        <div class="hp-tile hp-tile-sm hp-stat hp-accent-resolved">
+            <div class="hp-stat-top">
+                Résolus
+                <i class="bi bi-check-circle"></i>
+            </div>
+            <strong class="hp-stat-value"
+                    th:text="${resolvedTickets}">0</strong>
+            <div class="hp-stat-note">
+                Solution apportée
+            </div>
+        </div>
+
+        <!-- Tickets clôturés -->
+        <div class="hp-tile hp-tile-sm hp-stat hp-accent-closed">
+            <div class="hp-stat-top">
+                Clôturés
+                <i class="bi bi-archive"></i>
+            </div>
+            <strong class="hp-stat-value"
+                    th:text="${closedTickets}">0</strong>
+            <div class="hp-stat-note">
+                Dossiers terminés
+            </div>
+        </div>
+
+        <!-- Tickets en retard -->
+        <div class="hp-tile hp-tile-sm hp-stat hp-accent-danger">
+            <div class="hp-stat-top">
+                En retard
+                <i class="bi bi-alarm"></i>
+            </div>
+            <strong class="hp-stat-value"
+                    th:text="${overdueTickets}">0</strong>
+            <div class="hp-stat-note">
+                Délais de résolution dépassés
+            </div>
+        </div>
+
+        <!-- Taux de résolution -->
+        <div class="hp-tile hp-tile-half hp-stat hp-accent-resolved">
+
+            <div class="hp-stat-top">
+                Taux de résolution
+                <i class="bi bi-graph-up-arrow"></i>
+            </div>
+
+            <strong class="hp-stat-value"
+                    th:text="${resolutionRate} + ' %'">
+                0 %
+            </strong>
+
+            <div class="progress mt-3"
+                 style="height: 12px;">
+
+                <div class="progress-bar bg-success"
+                     role="progressbar"
+                     aria-label="Taux de résolution"
+                     th:style="'width: ' + ${resolutionRate} + '%'"
+                     th:attr="aria-valuenow=${resolutionRate}"
+                     aria-valuemin="0"
+                     aria-valuemax="100">
+                </div>
+
+            </div>
+
+            <div class="hp-stat-note mt-2">
+                Pourcentage des tickets résolus ou clôturés
+            </div>
+
+        </div>
+
+    </div>
+
+</main>
+</body>
+</html>

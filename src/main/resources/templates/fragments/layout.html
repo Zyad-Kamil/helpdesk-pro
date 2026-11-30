@@ -33,6 +33,13 @@
 				<a class="hp-nav-link" th:href="@{/tickets/board}" th:classappend="${active == 'board'} ? 'active'"
 					th:attr="aria-current=${active == 'board'} ? 'page'">
 					<i class="bi bi-kanban" aria-hidden="true"></i> Kanban</a>
+				<a class="hp-nav-link"
+				   th:href="@{/reports}"
+				   th:classappend="${active == 'reports'} ? 'active'"
+				   th:attr="aria-current=${active == 'reports'} ? 'page'">
+					<i class="bi bi-bar-chart" aria-hidden="true"></i>
+					Smart Reporting
+				</a>
 				<div class="hp-nav-title">Équipe</div>
 				<a class="hp-nav-link" th:href="@{/technicians}" th:classappend="${active == 'technicians'} ? 'active'"
 					th:attr="aria-current=${active == 'technicians'} ? 'page'">
