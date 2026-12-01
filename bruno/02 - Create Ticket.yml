@@ -1,0 +1,60 @@
+info:
+  name: 02 - Create Ticket
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/tickets"
+  body:
+    type: json
+    data: |-
+      {
+          "title": "Incident réseau - test Bruno",
+          "description": "Connexion Internet indisponible",
+          "requesterName": "Alice Martin",
+          "requesterEmail": "alice@example.com",
+          "priority": "HIGH"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+            bru.setVar("ticketId", res.getBody().id);
+        }
+    - type: tests
+      code: |-
+        test("HTTP status is 201", function () {
+            expect(res.getStatus()).to.equal(201);
+        });
+
+        test("Ticket has an identifier", function () {
+            expect(res.getBody().id).to.be.a("number");
+        });
+
+        test("Ticket title is correct", function () {
+            expect(res.getBody().title)
+                .to.equal("Incident réseau - test Bruno");
+        });
+
+        test("Priority is HIGH", function () {
+            expect(res.getBody().priority).to.equal("HIGH");
+        });
+
+        test("Initial status is OPEN", function () {
+            expect(res.getBody().status).to.equal("OPEN");
+        });
+
+        test("Location header exists", function () {
+            expect(res.getHeader("location")).to.be.a("string").and.not.be.empty;
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,0 +1,30 @@
+info:
+  name: 05 - Delete Ticket
+  type: http
+  seq: 5
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v1/tickets/{{ticketId}}"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("HTTP status is 204", function () {
+            expect(res.getStatus()).to.equal(204);
+        });
+
+        test("Response body is empty", function () {
+            const body = res.getBody();
+            expect(body === "" || body === null || body === undefined)
+                .to.equal(true);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
