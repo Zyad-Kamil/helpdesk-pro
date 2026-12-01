@@ -1,0 +1,28 @@
+info:
+  name: 07 - Ticket Not Found
+  type: http
+  seq: 7
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/tickets/999999999"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("HTTP status is 404", function () {
+            expect(res.getStatus()).to.equal(404);
+        });
+
+        test("Error response is a JSON object", function () {
+            expect(res.getBody()).to.be.an("object");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

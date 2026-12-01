@@ -1,0 +1,57 @@
+info:
+  name: 04 - Update Ticket
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/tickets/{{ticketId}}"
+  body:
+    type: json
+    data: |-
+      {
+          "title": "Incident réseau - modifié",
+          "description": "Connexion Internet instable",
+          "requesterName": "Alice Martin",
+          "requesterEmail": "alice@example.com",
+          "priority": "MEDIUM"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("HTTP status is 200", function () {
+            expect(res.getStatus()).to.equal(200);
+        });
+
+        test("Ticket ID is unchanged", function () {
+            expect(res.getBody().id)
+                .to.equal(Number(bru.getVar("ticketId")));
+        });
+
+        test("Title is updated", function () {
+            expect(res.getBody().title)
+                .to.equal("Incident réseau - modifié");
+        });
+
+        test("Description is updated", function () {
+            expect(res.getBody().description)
+                .to.equal("Connexion Internet instable");
+        });
+
+        test("Priority is MEDIUM", function () {
+            expect(res.getBody().priority).to.equal("MEDIUM");
+        });
+
+        test("Status remains OPEN", function () {
+            expect(res.getBody().status).to.equal("OPEN");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
