@@ -1,0 +1,323 @@
+
+@startuml HelpDeskPro_ActivitySmartTriage
+
+title HelpDesk Pro - Diagramme d'activités Smart Ticket Triage
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowColor #334155
+skinparam NoteBackgroundColor #FFF7ED
+skinparam NoteBorderColor #C2410C
+skinparam NoteFontColor #1E293B
+
+skinparam activity {
+    BackgroundColor #F1F5F9
+    BorderColor #475569
+    FontColor #1E293B
+    DiamondBackgroundColor #FEF3C7
+    DiamondBorderColor #D97706
+    DiamondFontColor #1E293B
+    StartColor #334155
+    EndColor #334155
+}
+
+start
+
+partition "Interface utilisateur" #EFF6FF {
+
+    :Saisir le titre et la description;
+
+    :Cliquer sur Analyser le ticket;
+
+    :Réinitialiser les recommandations;
+
+    if (Titre non vide ?) then (Oui)
+
+        :Construire TriageRequest;
+
+        :Envoyer POST\n/api/v1/triage/analyze;
+
+    else (Non)
+
+        :Afficher une erreur de validation;
+
+        stop
+
+    endif
+}
+
+partition "Validation REST" #F1F5F9 {
+
+    :Désérialiser le corps JSON;
+
+    if (Requête valide ?) then (Oui)
+
+        :Appeler SmartTriageOrchestrator;
+
+    else (Non)
+
+        :Retourner HTTP 400;
+
+        :Afficher une erreur dans l'interface;
+
+        stop
+
+    endif
+}
+
+partition "1 - Recommandation de priorité" #FEF3C7 {
+
+    :Normaliser le titre et la description;
+
+    :Calculer les correspondances\navec les mots-clés pondérés;
+
+    if (Score CRITICAL >= 10 ?) then (Oui)
+
+        :Priorité = CRITICAL;
+
+    elseif (Score HIGH >= 5 ?) then (Oui)
+
+        :Priorité = HIGH;
+
+    elseif (Score MEDIUM >= 2 ?) then (Oui)
+
+        :Priorité = MEDIUM;
+
+    elseif (Score LOW >= 1 ?) then (Oui)
+
+        :Priorité = LOW;
+
+    else (Aucune correspondance)
+
+        :Priorité = MEDIUM;
+
+    endif
+
+    :Ajouter la justification de priorité;
+}
+
+partition "2 - Recommandation de catégorie" #DBEAFE {
+
+    :Canonicaliser le vocabulaire FR/EN;
+
+    :Tokeniser et retirer les mots vides;
+
+    :Charger les catégories existantes;
+
+    :Initialiser bestScore = 0\net tied = false;
+
+    while (Catégorie suivante ?) is (Oui)
+
+        :Calculer les mots communs;
+
+        :Calculer le score\n5 * nameMatches\n+ 2 * descriptionMatches;
+
+        if (Score supérieur au meilleur ?) then (Oui)
+
+            :Actualiser le meilleur score\net la meilleure catégorie;
+            :tied = false;
+
+        elseif (Score positif égal au meilleur ?) then (Oui)
+
+            :tied = true;
+
+        endif
+
+    endwhile (Non)
+
+    if (Score nul ou égalité ?) then (Oui)
+
+        :Aucune catégorie recommandée;
+
+    else (Non)
+
+        :Retenir la meilleure catégorie;
+
+    endif
+
+    :Ajouter une justification;
+}
+
+partition "3 - Recommandation du technicien" #D1FAE5 {
+
+    :Normaliser et tokeniser le ticket\net la catégorie recommandée;
+
+    if (Mots pertinents disponibles ?) then (Oui)
+
+        :Charger les tickets existants;
+
+        :Calculer la charge de travail\nOPEN et IN_PROGRESS;
+
+        :Exclure le ticket courant;
+
+        :Charger les techniciens;
+
+        :Retenir les techniciens actifs\npossédant un profil;
+
+        while (Technicien suivant ?) is (Oui)
+
+            :Comparer les mots du ticket\navec la spécialisation et la biographie;
+
+            :Calculer skillScore\n10 * specializationMatches\n+ 3 * biographyMatches;
+
+            :Calculer workloadFactor\n1 + 0.25 * activeTickets;
+
+            :Calculer finalScore\nskillScore / workloadFactor;
+
+        endwhile (Non)
+
+        :Filtrer les scores positifs;
+
+        :Trier par score décroissant,\ncharge croissante et identifiant croissant;
+
+        if (Technicien pertinent disponible ?) then (Oui)
+
+            :Retenir le premier technicien;
+
+        else (Non)
+
+            :Aucun technicien recommandé;
+
+        endif
+
+    else (Non)
+
+        :Aucun technicien recommandé;
+
+    endif
+
+    :Ajouter une justification;
+}
+
+partition "4 - Recherche de tickets similaires" #EDE9FE {
+
+    :Construire le vecteur du ticket;
+
+    note right
+        Poids du titre = 2
+        Poids de la description = 1
+
+        Normalisation bilingue
+        Suppression des mots vides
+    end note
+
+    if (Vecteur non vide ?) then (Oui)
+
+        :Charger les tickets existants;
+
+        :Exclure le ticket courant;
+
+        :Retenir RESOLVED et CLOSED;
+
+        while (Ticket historique suivant ?) is (Oui)
+
+            :Construire son vecteur textuel;
+
+            :Calculer la similarité cosinus;
+
+            if (Similarité >= 0.30 ?) then (Oui)
+
+                :Conserver le ticket;
+
+            else (Non)
+
+                :Ignorer le ticket;
+
+            endif
+
+        endwhile (Non)
+
+        :Trier par similarité décroissante\npuis identifiant croissant;
+
+        :Conserver au maximum 5 résultats;
+
+    else (Non)
+
+        :Retourner une liste vide;
+
+    endif
+
+    :Extraire les identifiants;
+
+    :Ajouter les justifications\net pourcentages de similarité;
+}
+
+partition "5 - Agrégation des résultats" #CCFBF1 {
+
+    :Construire TriageSuggestion;
+
+    note right
+        Priorité recommandée
+        Catégorie recommandée
+        Technicien recommandé
+        Tickets similaires
+        Justifications
+    end note
+
+    :Retourner HTTP 200 OK\navec le résultat JSON;
+}
+
+partition "6 - Restitution utilisateur" #EFF6FF {
+
+    if (Réponse HTTP et JSON valides ?) then (Oui)
+
+        if (Version de requête actuelle ?) then (Oui)
+
+            :Afficher les recommandations\net leurs explications;
+
+            if (Appliquer la priorité ?) then (Oui)
+
+                :Vérifier la priorité recommandée;
+
+                if (Option valide ?) then (Oui)
+
+                    :Modifier le champ priorité;
+
+                    :Afficher la confirmation;
+
+                else (Non)
+
+                    :Afficher une erreur;
+
+                endif
+
+            else (Non)
+
+                :Conserver la priorité actuelle;
+
+            endif
+
+        else (Non)
+
+            :Ignorer la réponse obsolète;
+
+        endif
+
+    else (Non)
+
+        if (Version de requête actuelle ?) then (Oui)
+
+            :Afficher une erreur d'analyse;
+
+        else (Non)
+
+            :Ignorer l'erreur obsolète;
+
+        endif
+
+    endif
+}
+
+note right
+    Aucune modification en BDD
+    pendant l'analyse.
+
+    L'enregistrement reste une
+    opération distincte.
+end note
+
+stop
+
+@enduml

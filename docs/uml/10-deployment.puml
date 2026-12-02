@@ -1,0 +1,170 @@
+
+@startuml HelpDeskPro_Deployment
+
+title HelpDesk Pro - Diagramme de déploiement
+
+top to bottom direction
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam ArrowColor #334155
+skinparam ArrowFontColor #334155
+skinparam linetype polyline
+skinparam nodesep 40
+skinparam ranksep 45
+
+skinparam node {
+    BackgroundColor #F8FAFC
+    BorderColor #475569
+    FontColor #1E293B
+}
+
+skinparam artifact {
+    BackgroundColor #EFF6FF
+    BorderColor #475569
+}
+
+skinparam database {
+    BackgroundColor #D1FAE5
+    BorderColor #475569
+}
+
+skinparam NoteBackgroundColor #FFF7ED
+skinparam NoteBorderColor #C2410C
+
+cloud "GitHub" as GitHub {
+
+    artifact "Repository helpdesk-pro" as Repo
+
+    artifact "Code source Java\nTemplates et ressources" as Source
+
+    artifact "Base H2 de démonstration\nhelpdesk.mv.db" as RemoteDemo
+
+    Repo *-- Source
+    Repo *-- RemoteDemo
+}
+
+node "Poste de travail local" as Computer <<device>> {
+
+    node "Système d'exploitation\nWindows / Linux / macOS" as OS {
+
+        node "Navigateur Web" as Browser <<executionEnvironment>> {
+
+            artifact "HTML / CSS / Bootstrap\nJavaScript" as Frontend
+        }
+
+        node "Bruno" as Bruno <<executionEnvironment>> {
+
+            artifact "Requêtes REST\nHTTP / JSON" as Requests
+        }
+
+        node "Environnement de construction" as Build {
+
+            artifact "Maven Wrapper" as Maven
+
+            artifact "Code source local" as LocalSource
+        }
+
+        node "JVM - Java 21 LTS" as JVM <<executionEnvironment>> {
+
+            node "Spring Boot 4.1.3\nTomcat embarqué - port 8080" as Server {
+
+                artifact "helpdesk-pro-0.0.1-SNAPSHOT.jar" as App {
+
+                    component "Spring MVC\nThymeleaf" as MVC
+
+                    component "API REST" as REST
+
+                    component "Services métier" as Services
+
+                    component "Smart Ticket Triage" as Smart
+
+                    component "Spring Data JPA\nHibernate" as JPA
+
+                    component "DemoDatabaseInstaller" as Installer
+
+                    component "Moteur H2 embarqué" as H2
+                }
+            }
+        }
+
+        folder "Système de fichiers local" as FS {
+
+            artifact "Base de démonstration\ndata/demo/helpdesk.mv.db" as DemoDB
+
+            database "Base de travail\ndata/runtime/helpdesk.mv.db" as RuntimeDB
+        }
+    }
+}
+
+' Récupération du projet
+
+Repo ..> LocalSource : git clone / pull
+
+RemoteDemo ..> DemoDB : Récupération du fichier
+
+LocalSource ..> Maven : Compilation
+
+Maven ..> App : Construction du JAR
+
+' Communications HTTP
+
+Browser --> Server : HTTP / localhost:8080
+
+Bruno --> Server : HTTP / JSON
+
+' Composants applicatifs
+
+MVC --> Services
+
+REST --> Services
+
+REST --> Smart
+
+Smart --> Services
+
+Services --> JPA
+
+JPA --> H2 : JDBC
+
+H2 --> RuntimeDB : Lecture / écriture
+
+' Initialisation de la base
+
+Installer ..> DemoDB : Lecture
+
+Installer --> RuntimeDB : Copie si absente
+
+note right of DemoDB
+    Base fictive versionnée.
+    Jamais modifiée par
+    l'application.
+end note
+
+note right of RuntimeDB
+    Base persistante locale.
+    Ignorée par Git.
+    Conservée entre les démarrages.
+end note
+
+note left of JVM
+    Un seul processus applicatif.
+
+    Aucun serveur de base
+    de données externe nécessaire.
+
+    Aucun service IA externe.
+end note
+
+legend bottom
+    |= Élément |= Fonction |
+    | Device | Machine physique |
+    | ExecutionEnvironment | Environnement d'exécution |
+    | Artifact | Fichier logiciel déployable |
+    | Component | Composant logiciel |
+    | Database | Stockage persistant |
+endlegend
+
+@enduml

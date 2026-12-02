@@ -1,0 +1,202 @@
+
+@startuml HelpDeskPro_CreateTicket
+
+title HelpDesk Pro - Séquence de création d'un ticket
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowColor #334155
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam BoxPadding 10
+skinparam NoteBackgroundColor #FFF7ED
+skinparam NoteBorderColor #C2410C
+skinparam NoteFontColor #1E293B
+
+skinparam sequence {
+    ParticipantBackgroundColor #F1F5F9
+    ParticipantBorderColor #475569
+    ParticipantFontColor #1E293B
+    LifeLineBorderColor #94A3B8
+    ActivationBackgroundColor #DBEAFE
+    ActivationBorderColor #64748B
+    GroupBorderColor #64748B
+}
+
+autonumber
+
+actor "Utilisateur" as User
+
+boundary "Navigateur\nThymeleaf" as UI
+
+control "TicketController" as Controller
+
+participant "TicketForm" as Form
+
+control "TicketService" as Service #D1FAE5
+
+entity "Ticket" as Ticket
+
+participant "TicketRepository" as Repository
+
+database "H2 Database" as DB
+
+== Affichage du formulaire ==
+
+User -> UI : Demander un nouveau ticket
+
+UI -> Controller : GET /tickets/new
+
+activate Controller
+
+Controller -> Controller : newForm(model)
+
+Controller -> Form : new TicketForm()
+
+Form --> Controller : Formulaire initialisé
+
+Controller -> Controller : model.addAttribute("form", form)\nmodel.addAttribute("editing", false)
+
+Controller --> UI : Vue tickets/form
+
+deactivate Controller
+
+UI --> User : Afficher le formulaire
+
+== Soumission du formulaire ==
+
+User -> UI : Saisir les informations\net soumettre le formulaire
+
+UI -> Controller : POST /tickets
+
+activate Controller
+
+Controller -> Controller : create(form, result, model, redirect)
+
+Controller -> Controller : result.hasErrors()
+
+alt Erreurs de binding
+
+    Controller -> Controller : model.addAttribute("editing", false)
+
+    Controller --> UI : Vue tickets/form
+
+    UI --> User : Afficher les erreurs
+
+else Binding valide
+
+    Controller -> Form : toRequest()
+
+    activate Form
+
+    Form --> Controller : TicketRequest
+
+    deactivate Form
+
+    Controller -> Service : create(request)
+
+    activate Service
+
+    note right of Service
+        Validation du DTO avec @Valid
+        Service annoté @Validated
+        et @Transactional
+    end note
+
+    alt Données invalides
+
+        Service --> Controller : ConstraintViolationException
+
+        Controller -> Controller : FormSupport.reject(result, ex)
+
+        Controller -> Controller : model.addAttribute("editing", false)
+
+        Controller --> UI : Vue tickets/form
+
+        UI --> User : Afficher les erreurs de validation
+
+    else Données valides
+
+        Service -> Service : Normaliser les données\navec TextNormalizer
+
+        Service -> Ticket : new Ticket(title, description,\nrequesterName, requesterEmail)
+
+        note right of Ticket
+            Statut initial : OPEN
+            Priorité initiale : MEDIUM
+        end note
+
+        opt Une priorité est renseignée
+
+            Service -> Ticket : setPriority(request.priority())
+
+        end
+
+        Service -> Service : save(ticket)
+
+        Service -> Repository : saveAndFlush(ticket)
+
+        activate Repository
+
+        Repository -> DB : INSERT via JPA / Hibernate
+
+        activate DB
+
+        DB --> Repository : Résultat de la persistance
+
+        deactivate DB
+
+        Repository --> Service : Ticket persisté
+
+        deactivate Repository
+
+        Service -> Service : toResponse(ticket)
+
+        note right of Service
+            Calcul des indicateurs SLA :
+            - dueAt
+            - overdue
+            - withinTarget
+        end note
+
+        Service --> Controller : TicketResponse
+
+        Controller -> Controller : redirect.addFlashAttribute("success", message)
+
+        Controller --> UI : Redirection /tickets/{id}
+
+        UI -> Controller : GET /tickets/{id}
+
+        Controller -> Service : findById(id)
+
+        Service -> Repository : findById(id)
+
+        Repository -> DB : Lecture du ticket via JPA
+
+        DB --> Repository : Données du ticket
+
+        Repository --> Service : Ticket
+
+        Service --> Controller : TicketResponse
+
+        note right of Controller
+            Préparation du modèle :
+            ticket et ressources disponibles
+            selon les règles métier
+        end note
+
+        Controller --> UI : Vue tickets/detail
+
+        UI --> User : Afficher le ticket créé\net le message de confirmation
+
+    end
+
+    deactivate Service
+
+end
+
+deactivate Controller
+
+@enduml
